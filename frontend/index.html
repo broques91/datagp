@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataGP — Open Data Guadeloupe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:         #faf9f6;
+  --bg-card:    #ffffff;
+  --bg-warm:    #f4f1ec;
+  --bg-blue:    #eef3f8;
+  --ink:        #1a1a1a;
+  --ink2:       #4a4a48;
+  --ink3:       #8a8a85;
+  --ink4:       #b5b5af;
+  --accent:     #2563a0;
+  --accent-l:   #dce8f3;
+  --accent-d:   #1b4a78;
+  --green:      #1a7a52;
+  --green-l:    #dff0e8;
+  --red:        #b34040;
+  --red-l:      #fce8e8;
+  --amber:      #a16c1d;
+  --amber-l:    #fdf3e0;
+  --border:     #e8e6e1;
+  --border2:    #d4d1ca;
+  --mono:       'JetBrains Mono', monospace;
+  --display:    'Source Serif 4', serif;
+  --sans:       'Outfit', sans-serif;
+  --radius:     8px;
+  --radius-lg:  14px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ─── NAV ──────────────────────────────────────────── */
+nav {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 2rem; height: 52px;
+  background: rgba(250,249,246,0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-logo {
+  display: flex; align-items: baseline; gap: 10px;
+  text-decoration: none;
+}
+.nav-mark {
+  font-family: var(--display);
+  font-size: 20px; font-weight: 700;
+  color: var(--accent-d);
+}
+.nav-sub {
+  font-family: var(--mono);
+  font-size: 10px; color: var(--ink3);
+  letter-spacing: 0.1em; text-transform: uppercase;
+}
+.nav-pills {
+  display: flex; gap: 8px;
+}
+.pill {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 3px 10px; border-radius: 20px;
+  border: 1px solid var(--border);
+  color: var(--ink3);
+}
+.pill.source { background: var(--bg-blue); border-color: var(--accent-l); color: var(--accent); }
+
+/* ─── COMMUNE BAR ──────────────────────────────────── */
+.commune-bar {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  padding: 0 2rem;
+  display: flex; align-items: center; gap: 1.5rem;
+  height: 48px;
+}
+.commune-label {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ink4); white-space: nowrap;
+}
+.commune-list {
+  display: flex; gap: 5px; overflow-x: auto;
+  scrollbar-width: none;
+}
+.commune-list::-webkit-scrollbar { display: none; }
+.c-btn {
+  font-family: var(--sans); font-size: 12px; font-weight: 500;
+  padding: 5px 14px; border-radius: 20px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--ink2); cursor: pointer;
+  white-space: nowrap; transition: all 0.18s;
+}
+.c-btn:hover { border-color: var(--border2); background: var(--bg-warm); }
+.c-btn.active {
+  background: var(--accent); color: white;
+  border-color: var(--accent);
+}
+
+/* ─── LAYOUT ───────────────────────────────────────── */
+.layout {
+  display: grid;
+  grid-template-columns: 400px 1fr;
+  min-height: calc(100vh - 100px);
+}
+
+/* ─── LEFT — MAP ───────────────────────────────────── */
+.panel-map {
+  border-right: 1px solid var(--border);
+  background: var(--bg-card);
+  display: flex; flex-direction: column;
+  position: sticky; top: 100px;
+  height: calc(100vh - 100px);
+}
+.map-head {
+  padding: 1.25rem 1.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.map-label {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink4); margin-bottom: 4px;
+}
+.map-ville {
+  font-family: var(--display);
+  font-size: 24px; font-weight: 700;
+  color: var(--ink); line-height: 1.1;
+}
+.map-dept {
+  font-family: var(--mono); font-size: 11px;
+  color: var(--ink3); margin-top: 3px;
+}
+#map-container {
+  flex: 1; min-height: 300px;
+}
+.map-info {
+  padding: 0.75rem 1.5rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-warm);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.map-info-item {
+  display: flex; flex-direction: column;
+}
+.map-info-val {
+  font-family: var(--display);
+  font-size: 18px; font-weight: 700; color: var(--ink);
+}
+.map-info-lbl {
+  font-family: var(--mono); font-size: 9px;
+  color: var(--ink3); letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* ─── RIGHT — DATA ─────────────────────────────────── */
+.panel-data {
+  padding: 1.5rem 2rem 3rem;
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 1.5rem;
+}
+
+/* KPI */
+.kpi-row {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+}
+.kpi {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.1rem 1.2rem;
+  transition: box-shadow 0.2s;
+}
+.kpi:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+.kpi-label {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ink4); margin-bottom: 6px;
+}
+.kpi-val {
+  font-family: var(--display);
+  font-size: 26px; font-weight: 700;
+  color: var(--ink); line-height: 1;
+}
+.kpi-val.blue { color: var(--accent); }
+.kpi-val.green { color: var(--green); }
+.kpi-val.amber { color: var(--amber); }
+.kpi-val.red { color: var(--red); }
+.kpi-delta {
+  font-family: var(--mono); font-size: 10px;
+  margin-top: 5px;
+}
+.kpi-delta.up { color: var(--green); }
+.kpi-delta.down { color: var(--red); }
+.kpi-delta.neutral { color: var(--ink3); }
+
+/* TABS */
+.tabs {
+  display: flex; gap: 0;
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  font-family: var(--sans); font-size: 12px; font-weight: 500;
+  padding: 10px 18px; border: none; background: transparent;
+  color: var(--ink3); cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px; transition: all 0.18s;
+}
+.tab:hover { color: var(--ink2); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* SECTION */
+.sec { display: none; }
+.sec.active { display: block; }
+.sec-head { margin-bottom: 1rem; }
+.sec-tag {
+  display: inline-block;
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent); background: var(--accent-l);
+  padding: 3px 10px; border-radius: 20px;
+  margin-bottom: 6px;
+}
+.sec-title {
+  font-family: var(--display);
+  font-size: 20px; font-weight: 700; color: var(--ink);
+}
+.sec-sub { font-size: 12px; color: var(--ink3); margin-top: 2px; }
+
+/* CHARTS */
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  transition: box-shadow 0.2s;
+}
+.card:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+.card-label {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ink4); margin-bottom: 4px;
+}
+.card-title {
+  font-size: 13px; font-weight: 500;
+  color: var(--ink); margin-bottom: 1rem;
+}
+.chart-wrap { position: relative; height: 160px; }
+
+/* DONUT inline */
+.donut-row {
+  display: flex; align-items: center; gap: 1.5rem;
+  height: 160px;
+}
+.donut-cv { position: relative; width: 110px; height: 110px; flex-shrink: 0; }
+.donut-mid {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.donut-pct {
+  font-family: var(--display); font-size: 20px;
+  font-weight: 700; color: var(--ink);
+}
+.donut-sub-label {
+  font-family: var(--mono); font-size: 8px;
+  color: var(--ink3); letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.donut-legend { display: flex; flex-direction: column; gap: 6px; }
+.dl-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink2); }
+.dl-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+/* TABLE */
+.tbl {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden; margin-bottom: 12px;
+}
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl thead th {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink4); padding: 0.7rem 1.2rem;
+  text-align: left; background: var(--bg-warm);
+  border-bottom: 1px solid var(--border);
+}
+.tbl tbody tr { border-bottom: 1px solid var(--border); transition: background 0.12s; }
+.tbl tbody tr:last-child { border-bottom: none; }
+.tbl tbody tr:hover { background: var(--bg-warm); }
+.tbl td { padding: 0.6rem 1.2rem; }
+.tbl .mono { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.tbl .muted { color: var(--ink3); font-size: 12px; }
+.bar-cell { display: flex; align-items: center; gap: 8px; }
+.bar-bg { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; max-width: 80px; }
+.bar-fill { height: 100%; border-radius: 2px; background: var(--accent); }
+
+/* ─── FOOTER ───────────────────────────────────────── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 1rem 2rem;
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--bg-card);
+}
+footer p { font-family: var(--mono); font-size: 10px; color: var(--ink4); }
+footer a { color: var(--accent); text-decoration: none; }
+
+/* ─── LEAFLET CUSTOM ───────────────────────────────── */
+.leaflet-container { background: var(--bg-warm) !important; }
+.commune-tooltip {
+  font-family: var(--sans); font-size: 12px; font-weight: 500;
+  padding: 4px 10px; border-radius: 6px;
+  background: white; color: var(--ink);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  border: none;
+}
+.leaflet-control-zoom a {
+  background: var(--bg-card) !important;
+  color: var(--ink2) !important;
+  border-color: var(--border) !important;
+}
+
+/* ─── RESPONSIVE ───────────────────────────────────── */
+@media (max-width: 1024px) {
+  .layout { grid-template-columns: 1fr; }
+  .panel-map { position: static; height: 420px; }
+  .kpi-row { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .g2, .g3 { grid-template-columns: 1fr; }
+  .kpi-row { grid-template-columns: 1fr; }
+}
+
+/* ─── ANIMATIONS ───────────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fade { animation: fadeIn 0.35s ease both; }
+.fade:nth-child(2) { animation-delay: 0.06s; }
+.fade:nth-child(3) { animation-delay: 0.12s; }
+.fade:nth-child(4) { animation-delay: 0.18s; }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="#">
+    <span class="nav-mark">DataGP</span>
+    <span class="nav-sub">Open Data · Guadeloupe</span>
+  </a>
+  <div class="nav-pills">
+    <span class="pill source">INSEE 2020</span>
+    <span class="pill">32 communes</span>
+  </div>
+</nav>
+
+<div class="commune-bar">
+  <span class="commune-label">Commune →</span>
+  <div class="commune-list" id="commune-list"></div>
+</div>
+
+<div class="layout">
+  <!-- MAP -->
+  <aside class="panel-map">
+    <div class="map-head">
+      <div class="map-label">Commune sélectionnée</div>
+      <div class="map-ville" id="disp-ville">Basse-Terre</div>
+      <div class="map-dept" id="disp-dept">97100 · Chef-lieu · 9,84 km²</div>
+    </div>
+    <div id="map-container"></div>
+    <div class="map-info">
+      <div class="map-info-item">
+        <span class="map-info-val" id="info-pop">10 874</span>
+        <span class="map-info-lbl">habitants</span>
+      </div>
+      <div class="map-info-item">
+        <span class="map-info-val" id="info-density">1 106</span>
+        <span class="map-info-lbl">hab/km²</span>
+      </div>
+      <div class="map-info-item">
+        <span class="map-info-val" id="info-surface">9,84</span>
+        <span class="map-info-lbl">km²</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- DATA -->
+  <main class="panel-data">
+
+    <div class="kpi-row">
+      <div class="kpi fade"><div class="kpi-label">Population</div><div class="kpi-val blue" id="k-pop">10 874</div><div class="kpi-delta down" id="k-pop-d">↘ −3,2 % depuis 2015</div></div>
+      <div class="kpi fade"><div class="kpi-label">Chômage</div><div class="kpi-val amber" id="k-cho">27,4 %</div><div class="kpi-delta neutral" id="k-cho-d">→ Moy. GP : 26,8 %</div></div>
+      <div class="kpi fade"><div class="kpi-label">Revenu médian</div><div class="kpi-val" id="k-rev">17 230 €</div><div class="kpi-delta up" id="k-rev-d">↗ +1,8 % / an</div></div>
+      <div class="kpi fade"><div class="kpi-label">Prix m²</div><div class="kpi-val" id="k-imm">1 840 €</div><div class="kpi-delta up" id="k-imm-d">↗ +4,1 % en 2023</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="setTab('demo',this)">Démographie</button>
+      <button class="tab" onclick="setTab('emploi',this)">Emploi</button>
+      <button class="tab" onclick="setTab('immo',this)">Immobilier</button>
+      <button class="tab" onclick="setTab('social',this)">Social & Santé</button>
+      <button class="tab" onclick="setTab('csp',this)">CSP</button>
+    </div>
+
+    <!-- DÉMOGRAPHIE -->
+    <div class="sec active" id="t-demo">
+      <div class="sec-head">
+        <span class="sec-tag">Démographie</span>
+        <div class="sec-title">Structure de la population</div>
+        <div class="sec-sub">Source : INSEE — Recensement 2020</div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="card-label">Évolution</div>
+          <div class="card-title">Population 2010 → 2020</div>
+          <div class="chart-wrap"><canvas id="ch-pop"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Répartition</div>
+          <div class="card-title">Hommes / Femmes</div>
+          <div class="donut-row">
+            <div class="donut-cv"><canvas id="ch-hf"></canvas>
+              <div class="donut-mid"><span class="donut-pct">53%</span><span class="donut-sub-label">femmes</span></div>
+            </div>
+            <div class="donut-legend">
+              <div class="dl-item"><div class="dl-dot" style="background:var(--accent)"></div>Femmes — 5 764</div>
+              <div class="dl-item"><div class="dl-dot" style="background:var(--accent-l)"></div>Hommes — 5 110</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-label">Pyramide des âges</div>
+        <div class="card-title">Répartition par tranche d'âge</div>
+        <div class="chart-wrap" style="height:170px"><canvas id="ch-age"></canvas></div>
+      </div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Indicateur</th><th>Valeur</th><th>Moy. Guadeloupe</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Naissances / an</td><td class="mono">112</td><td class="muted">280</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:40%"></div></div></div></td></tr>
+            <tr><td>Décès / an</td><td class="mono">98</td><td class="muted">210</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:47%"></div></div></div></td></tr>
+            <tr><td>Solde migratoire</td><td class="mono" style="color:var(--red)">−348</td><td class="muted">−1 200</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:29%;background:var(--red)"></div></div></div></td></tr>
+            <tr><td>Ménages</td><td class="mono">4 820</td><td class="muted">12 400</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:39%"></div></div></div></td></tr>
+            <tr><td>Taille moy. ménage</td><td class="mono">2,25</td><td class="muted">2,41</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:55%"></div></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- EMPLOI -->
+    <div class="sec" id="t-emploi">
+      <div class="sec-head">
+        <span class="sec-tag">Emploi</span>
+        <div class="sec-title">Emploi & chômage</div>
+        <div class="sec-sub">Source : INSEE / Pôle emploi 2023</div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-label">Évolution</div>
+        <div class="card-title">Taux de chômage 2008 → 2023</div>
+        <div class="chart-wrap" style="height:180px"><canvas id="ch-cho"></canvas></div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="card-label">Par genre</div>
+          <div class="card-title">Chômage H / F</div>
+          <div class="chart-wrap"><canvas id="ch-cho-hf"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Par tranche</div>
+          <div class="card-title">Chômage par âge</div>
+          <div class="chart-wrap"><canvas id="ch-cho-age"></canvas></div>
+        </div>
+      </div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Catégorie</th><th>Effectif</th><th>%</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Actifs occupés</td><td class="mono">3 412</td><td class="muted">62,6 %</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:63%"></div></div></div></td></tr>
+            <tr><td>Chômeurs</td><td class="mono">1 492</td><td class="muted" style="color:var(--amber)">27,4 %</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:27%;background:var(--amber)"></div></div></div></td></tr>
+            <tr><td>Inactifs</td><td class="mono">2 550</td><td class="muted">46,8 %</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:47%;background:var(--accent-l)"></div></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- IMMOBILIER -->
+    <div class="sec" id="t-immo">
+      <div class="sec-head">
+        <span class="sec-tag">Immobilier</span>
+        <div class="sec-title">Parc de logements</div>
+        <div class="sec-sub">Source : INSEE 2020 / DVF 2023</div>
+      </div>
+      <div class="g3">
+        <div class="kpi" style="border-radius:var(--radius-lg)"><div class="kpi-label">Prix m²</div><div class="kpi-val blue">1 840 €</div><div class="kpi-delta neutral">Moy. GP : 2 100 €</div></div>
+        <div class="kpi" style="border-radius:var(--radius-lg)"><div class="kpi-label">Logements</div><div class="kpi-val">6 240</div><div class="kpi-delta neutral">77 % résid. princ.</div></div>
+        <div class="kpi" style="border-radius:var(--radius-lg)"><div class="kpi-label">Vacants</div><div class="kpi-val amber">14,2 %</div><div class="kpi-delta neutral">Moy. GP : 12,8 %</div></div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="card-label">Répartition</div>
+          <div class="card-title">Type de résidences</div>
+          <div class="chart-wrap"><canvas id="ch-res"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Statut</div>
+          <div class="card-title">Propriétaires vs locataires</div>
+          <div class="donut-row">
+            <div class="donut-cv"><canvas id="ch-pro"></canvas>
+              <div class="donut-mid"><span class="donut-pct">48%</span><span class="donut-sub-label">proprio</span></div>
+            </div>
+            <div class="donut-legend">
+              <div class="dl-item"><div class="dl-dot" style="background:var(--accent)"></div>Propriétaires — 48 %</div>
+              <div class="dl-item"><div class="dl-dot" style="background:var(--accent-l)"></div>Locataires — 38 %</div>
+              <div class="dl-item"><div class="dl-dot" style="background:var(--border)"></div>Logés gratuit — 14 %</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SOCIAL -->
+    <div class="sec" id="t-social">
+      <div class="sec-head">
+        <span class="sec-tag">Social & Santé</span>
+        <div class="sec-title">Indicateurs sociaux</div>
+        <div class="sec-sub">Source : CAF / ARS 2022</div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="card-label">Aides sociales</div>
+          <div class="card-title">Allocataires CAF</div>
+          <div class="chart-wrap"><canvas id="ch-caf"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Professionnels de santé</div>
+          <div class="card-title">Pour 10 000 habitants</div>
+          <div class="chart-wrap"><canvas id="ch-san"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CSP -->
+    <div class="sec" id="t-csp">
+      <div class="sec-head">
+        <span class="sec-tag">CSP</span>
+        <div class="sec-title">Catégories socioprofessionnelles</div>
+        <div class="sec-sub">Source : INSEE 2020</div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="card-label">Répartition CSP</div>
+          <div class="card-title">Population active</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="ch-csp"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Formation</div>
+          <div class="card-title">Niveau de diplôme</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="ch-dip"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<footer>
+  <p>DataGP — Données INSEE, CAF, ARS · <a href="https://github.com/broques91/datagp">GitHub</a></p>
+  <p>Bastien Roques · Python / Dash → Refonte v2</p>
+</footer>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  API CONFIG
+// ══════════════════════════════════════════════════════
+const API = 'http://localhost:8000';
+
+let COMMUNES = [];
+let selected = null;
+let map, geojsonLayer;
+let charts = {};
+const geoUrl = 'https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/departements/971-guadeloupe/communes-971-guadeloupe.geojson';
+
+// ══════════════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════════════
+function fmt(n) { return n != null && !isNaN(n) ? Math.round(n).toLocaleString('fr-FR') : '—'; }
+function fmtP(n) { return n != null && !isNaN(n) ? n.toFixed(1).replace('.', ',') + ' %' : '—'; }
+function fmtE(n) { return n != null && !isNaN(n) ? fmt(n) + ' €' : '—'; }
+
+function slug(ville) {
+  return ville.split('(')[0].trim().toLowerCase()
+    .replace(/\s+/g, '-').replace(/[àâä]/g,'a').replace(/[éèêë]/g,'e')
+    .replace(/[îï]/g,'i').replace(/[ôö]/g,'o').replace(/[ùûü]/g,'u')
+    .replace(/ç/g,'c').replace(/'/g,'-').replace(/[^a-z0-9-]/g,'');
+}
+
+function nom(ville) { return ville.split('(')[0].trim(); }
+
+async function api(path) {
+  try {
+    const r = await fetch(API + path);
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j.data ?? j;
+  } catch { return null; }
+}
+
+// ══════════════════════════════════════════════════════
+//  LOAD COMMUNES LIST
+// ══════════════════════════════════════════════════════
+async function loadCommunes() {
+  const data = await api('/communes/');
+  if (!data) return;
+  COMMUNES = data.map(c => ({
+    ...c,
+    nom: nom(c.ville),
+    slug: slug(c.ville),
+    pop: parseInt((c.population_raw || '').replace(/\D/g, '')) || 0,
+    lat: c.latitude,
+    lng: c.longitude,
+  })).sort((a, b) => b.pop - a.pop);
+
+  buildButtons();
+  if (COMMUNES.length > 0) {
+    const btn = document.querySelector('.c-btn');
+    pick(COMMUNES[0], btn);
+  }
+
+  // Update nav pill
+  document.querySelector('.pill:last-child').textContent = COMMUNES.length + ' communes';
+}
+
+// ══════════════════════════════════════════════════════
+//  COMMUNE BUTTONS
+// ══════════════════════════════════════════════════════
+function buildButtons() {
+  const list = document.getElementById('commune-list');
+  list.innerHTML = '';
+  COMMUNES.forEach((c, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'c-btn' + (i === 0 ? ' active' : '');
+    btn.textContent = c.nom;
+    btn.onclick = () => pick(c, btn);
+    list.appendChild(btn);
+  });
+}
+
+async function pick(c, btn) {
+  document.querySelectorAll('.c-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  selected = c;
+
+  // Load all stats for this commune
+  const stats = await api(`/communes/${c.slug}/stats`);
+  const s = stats || {};
+
+  // Update display
+  const d = s.demographie || {};
+  const em = s.emploi || {};
+  const im = s.immobilier || {};
+  const sa = s.salaires || {};
+  const ch = s.chomage || {};
+  const ss = s.sante_social || {};
+  const csp = s.csp || {};
+  const info = s.infos || {};
+
+  const surface = parseFloat(((info['Superficie (surface)'] || '0').replace(',','.').replace(/[^0-9.]/g,''))) || c.surface || 0;
+  const density = surface > 0 ? Math.round(c.pop / surface) : 0;
+  const chomVal = parseFloat(((info['Taux de chômage (2017)'] || '').replace(',','.'))) || null;
+
+  document.getElementById('disp-ville').textContent = c.nom;
+  document.getElementById('disp-dept').textContent = (info['Code postal (CP)'] || c.code_postal || '') + (surface ? ' · ' + surface.toLocaleString('fr-FR') + ' km²' : '');
+  document.getElementById('info-pop').textContent = fmt(d['Population'] || c.pop);
+  document.getElementById('info-density').textContent = fmt(d['Densité de population'] || density);
+  document.getElementById('info-surface').textContent = surface ? surface.toLocaleString('fr-FR') : '—';
+
+  // KPIs
+  document.getElementById('k-pop').textContent = fmt(d['Population'] || c.pop);
+  document.getElementById('k-cho').textContent = chomVal ? fmtP(chomVal) : '—';
+  document.getElementById('k-rev').textContent = fmtE(sa['Revenu mensuel moyen par foyer fiscal']);
+  document.getElementById('k-imm').textContent = fmtE(im.prix_m2);
+
+  const solde = d['Solde naturel'];
+  document.getElementById('k-pop-d').textContent = solde != null ? (solde >= 0 ? '↗ Solde + ' + fmt(solde) : '↘ Solde ' + fmt(solde)) : '';
+  document.getElementById('k-pop-d').className = 'kpi-delta ' + (solde >= 0 ? 'up' : 'down');
+  document.getElementById('k-cho-d').textContent = chomVal ? '→ Moy. GP : ~29 %' : '';
+  document.getElementById('k-cho-d').className = 'kpi-delta ' + (chomVal && chomVal < 29 ? 'up' : 'neutral');
+  document.getElementById('k-rev-d').textContent = '';
+  document.getElementById('k-rev-d').className = 'kpi-delta neutral';
+  document.getElementById('k-imm-d').textContent = '';
+  document.getElementById('k-imm-d').className = 'kpi-delta neutral';
+
+  // Load charts data
+  await renderCharts(c.slug, d, em, im, sa, ss, csp);
+  highlightMap(c.nom);
+}
+
+// ══════════════════════════════════════════════════════
+//  CHARTS
+// ══════════════════════════════════════════════════════
+Chart.defaults.color = '#8a8a85';
+Chart.defaults.font.family = "'JetBrains Mono', monospace";
+Chart.defaults.font.size = 10;
+
+const A = 'rgba(37,99,160,0.8)', A2 = 'rgba(37,99,160,0.25)', A3 = 'rgba(37,99,160,0.08)';
+const AM = 'rgba(161,108,29,0.8)', RD = 'rgba(179,64,64,0.7)', GR = '#e8e6e1';
+
+const bOpts = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: {
+    backgroundColor: '#fff', borderColor: '#e8e6e1', borderWidth: 1,
+    titleColor: '#1a1a1a', bodyColor: '#4a4a48', padding: 10,
+    titleFont: { family: "'JetBrains Mono', monospace", size: 10 },
+    bodyFont: { family: "'JetBrains Mono', monospace", size: 11 }
+  }},
+  scales: {
+    x: { grid: { color: GR }, ticks: { color: '#b5b5af' }, border: { color: GR } },
+    y: { grid: { color: GR }, ticks: { color: '#b5b5af' }, border: { color: GR } }
+  }
+};
+const dOpts = {
+  responsive: true, maintainAspectRatio: false, cutout: '72%',
+  plugins: { legend: { display: false }, tooltip: bOpts.plugins.tooltip }
+};
+
+function destroyCharts() {
+  Object.values(charts).forEach(c => { try { c.destroy(); } catch {} });
+  charts = {};
+}
+
+async function renderCharts(communeSlug, demo, emploi, immo, sal, sante, csp) {
+  destroyCharts();
+
+  // ── Population evolution
+  const popEvol = await api(`/demographie/${communeSlug}/population`);
+  if (popEvol && popEvol.length > 0) {
+    charts.pop = new Chart('ch-pop', { type: 'line', data: {
+      labels: popEvol.map(p => p.annee),
+      datasets: [{ data: popEvol.map(p => p.population), borderColor: A, backgroundColor: A3, fill: true, tension: 0.4, pointRadius: 3, pointBackgroundColor: A, borderWidth: 1.5 }]
+    }, options: bOpts });
+  }
+
+  // ── Hommes / Femmes donut
+  const h = demo['Hommes'] || 0, f = demo['Femmes'] || 0;
+  if (h + f > 0) {
+    const pctF = Math.round(f / (h + f) * 100);
+    charts.hf = new Chart('ch-hf', { type: 'doughnut', data: { datasets: [{ data: [f, h], backgroundColor: [A, A2], borderWidth: 0 }] }, options: dOpts });
+    const mid = document.querySelector('#ch-hf').parentElement.querySelector('.donut-pct');
+    const lbl = document.querySelector('#ch-hf').parentElement.querySelector('.donut-sub-label');
+    if (mid) mid.textContent = pctF + '%';
+    if (lbl) lbl.textContent = 'femmes';
+    const legend = document.querySelector('#ch-hf').closest('.card').querySelector('.donut-legend');
+    if (legend) legend.innerHTML = `
+      <div class="dl-item"><div class="dl-dot" style="background:${A}"></div>Femmes — ${fmt(f)}</div>
+      <div class="dl-item"><div class="dl-dot" style="background:${A2}"></div>Hommes — ${fmt(h)}</div>`;
+  }
+
+  // ── Pyramide des âges
+  const ages = [
+    { lbl: '0-14', val: demo['Moins de 15 ans'] || 0 },
+    { lbl: '15-29', val: demo['15 - 29 ans'] || 0 },
+    { lbl: '30-44', val: demo['30 - 44 ans'] || 0 },
+    { lbl: '45-59', val: demo['45 - 59 ans'] || 0 },
+    { lbl: '60-74', val: demo['60 - 74 ans'] || 0 },
+    { lbl: '75+', val: demo['75 ans et plus'] || 0 },
+  ];
+  charts.age = new Chart('ch-age', { type: 'bar', data: {
+    labels: ages.map(a => a.lbl),
+    datasets: [{ data: ages.map(a => a.val), backgroundColor: A, borderRadius: 4, barPercentage: 0.6 }]
+  }, options: bOpts });
+
+  // ── Chômage evolution
+  const choEvol = await api(`/chomage/${communeSlug}/evolution`);
+  if (choEvol && choEvol.length > 0) {
+    charts.cho = new Chart('ch-cho', { type: 'line', data: {
+      labels: choEvol.map(c => c.annee),
+      datasets: [
+        { label: 'Commune', data: choEvol.map(c => c.taux_commune), borderColor: AM, backgroundColor: 'rgba(161,108,29,0.08)', fill: true, tension: 0.4, pointRadius: 3, pointBackgroundColor: AM, borderWidth: 1.5 },
+        { label: 'France', data: choEvol.map(c => c.taux_france), borderColor: A2, fill: false, tension: 0.4, pointRadius: 2, borderWidth: 1, borderDash: [4, 4] }
+      ]
+    }, options: {...bOpts, plugins: {...bOpts.plugins, legend: { display: true, labels: { color: '#8a8a85', font: { size: 10 } } }}} });
+  }
+
+  // ── Chômage H/F
+  const tCF = parseFloat(emploi["Taux de chômage femmes (%)"] || 0);
+  const tCH = parseFloat(emploi["Taux de chômage hommes (%)"] || 0);
+  if (tCF + tCH > 0) {
+    charts.choHF = new Chart('ch-cho-hf', { type: 'bar', data: {
+      labels: ['Hommes', 'Femmes'],
+      datasets: [{ data: [tCH, tCF], backgroundColor: [A2, A], borderRadius: 4, barPercentage: 0.5 }]
+    }, options: bOpts });
+  }
+
+  // ── Chômage par âge (emploi a les taux par tranche)
+  const t15 = parseFloat(emploi["Taux de chômage 15-24 ans (%)"] || 0);
+  const t25 = parseFloat(emploi["Taux de chômage 25-54 ans (%)"] || 0);
+  const t55 = parseFloat(emploi["Taux de chômage 55-64 ans (%)"] || 0);
+  if (t15 + t25 + t55 > 0) {
+    charts.choAge = new Chart('ch-cho-age', { type: 'bar', data: {
+      labels: ['15-24', '25-54', '55-64'],
+      datasets: [{ data: [t15, t25, t55], backgroundColor: [RD, AM, A2], borderRadius: 4, barPercentage: 0.6 }]
+    }, options: bOpts });
+  }
+
+  // ── Immobilier - résidences
+  const rp = parseFloat(immo['Résidences principales'] || 0);
+  const rs = parseFloat(immo['Résidences secondaires'] || 0);
+  const lv = parseFloat(immo['Logements vacants'] || 0);
+  const total = rp + rs + lv;
+  if (total > 0) {
+    charts.res = new Chart('ch-res', { type: 'doughnut', data: {
+      labels: ['Rés. princ.', 'Rés. second.', 'Vacants'],
+      datasets: [{ data: [rp, rs, lv], backgroundColor: [A, A2, GR], borderWidth: 0 }]
+    }, options: {...dOpts, plugins: {...dOpts.plugins, legend: { display: true, position: 'bottom', labels: { color: '#8a8a85', font: { size: 10 }, padding: 10, boxWidth: 10 } }}} });
+  }
+
+  // ── Propriétaires / Locataires
+  const pro = parseFloat(immo['Propriétaires'] || 0);
+  const loc = parseFloat(immo['Locataires'] || 0);
+  const gratuit = parseFloat(immo['Locataires hébergés à titre gratuit'] || 0);
+  if (pro + loc > 0) {
+    const pctPro = Math.round(pro / (pro + loc + gratuit) * 100);
+    charts.pro = new Chart('ch-pro', { type: 'doughnut', data: {
+      datasets: [{ data: [pro, loc, gratuit], backgroundColor: [A, A2, GR], borderWidth: 0 }]
+    }, options: dOpts });
+    const mid = document.querySelector('#ch-pro').parentElement.querySelector('.donut-pct');
+    if (mid) mid.textContent = pctPro + '%';
+    const legend = document.querySelector('#ch-pro').closest('.card').querySelector('.donut-legend');
+    if (legend) legend.innerHTML = `
+      <div class="dl-item"><div class="dl-dot" style="background:${A}"></div>Propriétaires — ${pctPro} %</div>
+      <div class="dl-item"><div class="dl-dot" style="background:${A2}"></div>Locataires — ${Math.round(loc/(pro+loc+gratuit)*100)} %</div>
+      <div class="dl-item"><div class="dl-dot" style="background:${GR}"></div>Logés gratuit — ${Math.round(gratuit/(pro+loc+gratuit)*100)} %</div>`;
+  }
+
+  // ── Social - CAF
+  const caf = parseFloat(sante['Allocataires CAF'] || 0);
+  const rsa = parseFloat(sante['Bénéficiaires du RSA'] || 0);
+  const apl = parseFloat(sante["Bénéficiaires de l'aide au logement"] || 0);
+  const af = parseFloat(sante['Bénéficiaires des allocations familiales'] || 0);
+  charts.caf = new Chart('ch-caf', { type: 'bar', data: {
+    labels: ['CAF', 'RSA', 'Aide log.', 'Alloc. fam.'],
+    datasets: [{ data: [caf, rsa, apl, af], backgroundColor: A, borderRadius: 4, barPercentage: 0.6 }]
+  }, options: bOpts });
+
+  // ── Santé
+  const med = parseFloat(sante['Médecins généralistes'] || 0);
+  const inf = parseFloat(sante['Infirmiers'] || 0);
+  const pha = parseFloat(sante['Pharmacies'] || 0);
+  const kin = parseFloat(sante['Masseurs-kinésithérapeutes'] || 0);
+  charts.san = new Chart('ch-san', { type: 'bar', data: {
+    labels: ['Médecins', 'Infirmiers', 'Pharmacies', 'Kiné'],
+    datasets: [{ data: [med, inf, pha, kin], backgroundColor: A, borderRadius: 4, barPercentage: 0.5 }]
+  }, options: bOpts });
+
+  // ── CSP
+  const cspData = [
+    { lbl: 'Cadres', val: parseFloat(csp['Cadres et professions intellectuelles supérieures'] || 0) },
+    { lbl: 'Prof. inter.', val: parseFloat(csp['Professions intermédiaires'] || 0) },
+    { lbl: 'Employés', val: parseFloat(csp['Employés'] || 0) },
+    { lbl: 'Ouvriers', val: parseFloat(csp['Ouvriers'] || 0) },
+    { lbl: 'Artisans', val: parseFloat(csp["Artisans, commerçants, chefs d'entreprise"] || 0) },
+    { lbl: 'Agri.', val: parseFloat(csp['Agriculteurs exploitants'] || 0) },
+  ];
+  charts.csp = new Chart('ch-csp', { type: 'bar', data: {
+    labels: cspData.map(c => c.lbl),
+    datasets: [{ data: cspData.map(c => c.val), backgroundColor: [A,'rgba(37,99,160,0.6)',A2,'rgba(37,99,160,0.35)',A3,GR], borderRadius: 4, barPercentage: 0.6 }]
+  }, options: {...bOpts, indexAxis: 'y'} });
+
+  // ── Diplômes
+  const dipData = [
+    { lbl: 'Bac+5+', val: parseFloat(csp['Bac +5 et plus'] || 0) },
+    { lbl: 'Bac+2 à +4', val: parseFloat(csp['De Bac +2 à Bac +4'] || 0) },
+    { lbl: 'Bac/BP', val: parseFloat(csp['Baccalauréat / brevet professionnel'] || 0) },
+    { lbl: 'CAP/BEP', val: parseFloat(csp['CAP / BEP'] || csp['CAP / BEP '] || 0) },
+    { lbl: 'Sans dipl.', val: parseFloat(csp['Aucun diplôme'] || 0) },
+  ];
+  charts.dip = new Chart('ch-dip', { type: 'doughnut', data: {
+    labels: dipData.map(d => d.lbl),
+    datasets: [{ data: dipData.map(d => d.val), backgroundColor: [A,'rgba(37,99,160,0.6)',A2,A3,GR], borderWidth: 0 }]
+  }, options: {...dOpts, plugins: {...dOpts.plugins, legend: { display: true, position: 'bottom', labels: { color: '#8a8a85', font: { size: 10 }, padding: 10, boxWidth: 10 } }}} });
+
+  // ── Update immo KPIs
+  const nbLog = parseFloat(immo['Nombre de logements'] || 0);
+  const pctRP = total > 0 ? Math.round(rp / total * 100) : 0;
+  const pctVac = total > 0 ? (lv / total * 100).toFixed(1) : 0;
+  // Update the 3 immo kpis in t-immo section if they exist
+  const immoKpis = document.querySelectorAll('#t-immo .kpi');
+  if (immoKpis[0]) { immoKpis[0].querySelector('.kpi-val').textContent = fmtE(immo.prix_m2); }
+  if (immoKpis[1]) { immoKpis[1].querySelector('.kpi-val').textContent = fmt(nbLog); immoKpis[1].querySelector('.kpi-delta').textContent = pctRP + ' % résid. princ.'; }
+  if (immoKpis[2]) { immoKpis[2].querySelector('.kpi-val').textContent = fmtP(parseFloat(pctVac)); }
+
+  // ── Update demo table
+  const demoTbl = document.querySelector('#t-demo .tbl tbody');
+  if (demoTbl) {
+    const rows = [
+      ['Naissances / an', fmt(demo['Naissances']), '—'],
+      ['Décès / an', fmt(demo['Décès']), '—'],
+      ['Solde naturel', fmt(demo['Solde naturel']), '—'],
+      ['Ménages', fmt(demo['Nombre de ménages']), '—'],
+      ['Hab. / ménage', demo['Habitants par ménage'] || '—', '—'],
+    ];
+    demoTbl.innerHTML = rows.map(([lbl, val, avg]) => {
+      const n = parseFloat(String(val).replace(/\s/g,'').replace(',','.')) || 0;
+      const w = Math.min(100, Math.max(5, Math.abs(n) / 100 * 10));
+      const color = lbl.includes('Solde') && n < 0 ? 'var(--red)' : 'var(--accent)';
+      return `<tr><td>${lbl}</td><td class="mono" ${n<0?'style="color:var(--red)"':''}>${val}</td><td class="muted">${avg}</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:${w}%;background:${color}"></div></div></div></td></tr>`;
+    }).join('');
+  }
+
+  // ── Update emploi table
+  const empTbl = document.querySelector('#t-emploi .tbl tbody');
+  if (empTbl) {
+    const actifs = parseFloat(emploi['Actifs en emploi'] || 0);
+    const chomeurs = parseFloat(emploi['Chômeurs'] || 0);
+    const inactifs = parseFloat(emploi['Inactifs'] || 0);
+    const tot = actifs + chomeurs + inactifs;
+    const rows = [
+      ['Actifs occupés', fmt(actifs), tot > 0 ? (actifs/tot*100).toFixed(1)+' %' : '—', actifs/tot*100],
+      ['Chômeurs', fmt(chomeurs), tot > 0 ? (chomeurs/tot*100).toFixed(1)+' %' : '—', chomeurs/tot*100, 'var(--amber)'],
+      ['Inactifs', fmt(inactifs), tot > 0 ? (inactifs/tot*100).toFixed(1)+' %' : '—', inactifs/tot*100, 'var(--accent-l)'],
+    ];
+    empTbl.innerHTML = rows.map(([lbl, val, pct, w, col]) =>
+      `<tr><td>${lbl}</td><td class="mono">${val}</td><td class="muted" ${col?`style="color:${col}"`:''} >${pct}</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:${w||0}%;${col?'background:'+col:''}"></div></div></div></td></tr>`
+    ).join('');
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  LEAFLET MAP
+// ══════════════════════════════════════════════════════
+function initMap() {
+  map = L.map('map-container', {
+    zoomControl: true, scrollWheelZoom: false, attributionControl: false
+  }).setView([16.18, -61.55], 10);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+    maxZoom: 14, minZoom: 9
+  }).addTo(map);
+
+  L.control.attribution({ prefix: false, position: 'bottomright' })
+    .addAttribution('© <a href="https://www.openstreetmap.org/">OSM</a> · CartoDB · IGN')
+    .addTo(map);
+
+  fetch(geoUrl)
+    .then(r => r.json())
+    .then(data => {
+      geojsonLayer = L.geoJSON(data, {
+        style: defaultStyle,
+        onEachFeature: (f, layer) => {
+          layer.bindTooltip(f.properties.nom, { className: 'commune-tooltip', sticky: true });
+          layer.on('click', () => {
+            const match = COMMUNES.find(c => f.properties.nom.includes(c.nom) || c.nom.includes(f.properties.nom));
+            if (match) {
+              const btn = Array.from(document.querySelectorAll('.c-btn')).find(b => b.textContent === match.nom);
+              if (btn) pick(match, btn);
+            }
+            highlightFeature(layer);
+          });
+          layer.on('mouseover', () => { if (!layer._highlighted) layer.setStyle({ fillOpacity: 0.25, weight: 1.5 }); });
+          layer.on('mouseout', () => { if (!layer._highlighted) layer.setStyle(defaultStyle()); });
+        }
+      }).addTo(map);
+      map.fitBounds(geojsonLayer.getBounds(), { padding: [15, 15] });
+    })
+    .catch(() => {
+      document.getElementById('map-container').innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--ink3);font-size:13px;padding:2rem;text-align:center">Carte indisponible</div>';
+    });
+}
+
+function defaultStyle() {
+  return { fillColor: '#2563a0', fillOpacity: 0.08, color: '#2563a0', weight: 0.8, opacity: 0.4 };
+}
+
+function highlightMap(nom) {
+  if (!geojsonLayer) return;
+  geojsonLayer.eachLayer(layer => {
+    layer._highlighted = false;
+    layer.setStyle(defaultStyle());
+    if (layer.feature.properties.nom.includes(nom) || nom.includes(layer.feature.properties.nom)) {
+      highlightFeature(layer);
+    }
+  });
+}
+
+function highlightFeature(layer) {
+  geojsonLayer.eachLayer(l => { l._highlighted = false; l.setStyle(defaultStyle()); });
+  layer._highlighted = true;
+  layer.setStyle({ fillColor: '#2563a0', fillOpacity: 0.35, color: '#1b4a78', weight: 2.5, opacity: 0.9 });
+  layer.bringToFront();
+}
+
+// ══════════════════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════════════════
+function setTab(id, btn) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.sec').forEach(s => s.classList.remove('active'));
+  document.getElementById('t-' + id).classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  initMap();
+  loadCommunes();
+});
+</script>
+</body>
+</html>
